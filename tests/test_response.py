@@ -336,9 +336,9 @@ async def test_async_response_parse_expect_model_union_non_json_content(async_cl
 @pytest.mark.parametrize(
     "content, decode_error",
     [
-        (b"\\n\\n  ", json.JSONDecodeError),
+        (b"\n\n  ", json.JSONDecodeError),
         (b'{"value":', json.JSONDecodeError),
-        (b'{"value":"\\xe2\\x82', UnicodeDecodeError),
+        (b'{"value":"\xe2\x82', UnicodeDecodeError),
     ],
 )
 def test_response_parse_malformed_json_raises_validation_error(
@@ -372,9 +372,9 @@ def test_response_parse_malformed_json_raises_validation_error(
 @pytest.mark.parametrize(
     "content, decode_error",
     [
-        (b"\\n\\n  ", json.JSONDecodeError),
+        (b"\n\n  ", json.JSONDecodeError),
         (b'{"value":', json.JSONDecodeError),
-        (b'{"value":"\\xe2\\x82', UnicodeDecodeError),
+        (b'{"value":"\xe2\x82', UnicodeDecodeError),
     ],
 )
 async def test_async_response_parse_malformed_json_raises_validation_error(
