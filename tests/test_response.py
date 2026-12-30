@@ -19,6 +19,7 @@ from openai._response import (
 )
 from openai._streaming import Stream
 from openai._base_client import FinalRequestOptions
+from openai._exceptions import APIResponseValidationError
 from openai._utils._json import parse_response_json
 
 from .utils import rich_print_str
@@ -332,6 +333,77 @@ async def test_async_response_parse_expect_model_union_non_json_content(async_cl
 
 
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16"])
+@pytest.mark.parametrize(
+    "content, decode_error",
+    [
+        (b"\\n\\n  ", json.JSONDecodeError),
+        (b'{"value":', json.JSONDecodeError),
+        (b'{"value":"\\xe2\\x82', UnicodeDecodeError),
+    ],
+)
+def test_response_parse_malformed_json_raises_validation_error(
+    client: OpenAI, content: bytes, decode_error: type[Exception]
+) -> None:
+    request = httpx2.Request("GET", "https://api.openai.com/v1/test")
+    raw = httpx2.Response(
+        200,
+        request=request,
+        headers={"content-type": "application/json"},
+        content=content,
+    )
+    response = APIResponse(
+        raw=raw,
+        client=client,
+        stream=False,
+        stream_cls=None,
+        cast_to=dict,
+        options=FinalRequestOptions.construct(method="get", url="/foo"),
+    )
+
+    with pytest.raises(APIResponseValidationError) as exc_info:
+        response.parse()
+
+    assert isinstance(exc_info.value.__cause__, decode_error)
+    assert exc_info.value.body == content
+    assert exc_info.value.status_code == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "content, decode_error",
+    [
+        (b"\\n\\n  ", json.JSONDecodeError),
+        (b'{"value":', json.JSONDecodeError),
+        (b'{"value":"\\xe2\\x82', UnicodeDecodeError),
+    ],
+)
+async def test_async_response_parse_malformed_json_raises_validation_error(
+    async_client: AsyncOpenAI, content: bytes, decode_error: type[Exception]
+) -> None:
+    request = httpx2.Request("GET", "https://api.openai.com/v1/test")
+    raw = httpx2.Response(
+        200,
+        request=request,
+        headers={"content-type": "application/json"},
+        content=content,
+    )
+    response = AsyncAPIResponse(
+        raw=raw,
+        client=async_client,
+        stream=False,
+        stream_cls=None,
+        cast_to=dict,
+        options=FinalRequestOptions.construct(method="get", url="/foo"),
+    )
+
+    with pytest.raises(APIResponseValidationError) as exc_info:
+        await response.parse()
+
+    assert isinstance(exc_info.value.__cause__, decode_error)
+    assert exc_info.value.body == content
+    assert exc_info.value.status_code == 200
+
+
 def test_large_json_preserves_transport_decoding(encoding: str) -> None:
     body = {"image": "A" * (1024 * 1024), "text": "A house 🏠", "values": [1.2345, 2**80, None]}
     raw = httpx2.Response(200, content=json.dumps(body, ensure_ascii=False).encode(encoding))
