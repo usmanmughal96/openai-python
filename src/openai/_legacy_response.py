@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import inspect
 import logging
@@ -332,7 +333,14 @@ class LegacyAPIResponse(Generic[R]):
             # handle the response however you need to.
             return response.text  # ty: ignore[invalid-explicit-return]
 
-        data = parse_response_json(response)
+        try:
+            data = parse_response_json(response)
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise APIResponseValidationError(
+                response=response,
+                body=response.content,
+                message=f"Could not parse JSON response body: {exc}",
+            ) from exc
 
         # cast_to is validated above and preserves the response generic through dynamic parsing.
         return self._client._process_response_data(  # ty: ignore[invalid-explicit-return]
